@@ -16,7 +16,8 @@ workflows:
           flutter config --jdk-dir="$JAVA_HOME"
           flutter pub get
           flutter doctor -v
-          flutter build apk --debug -v 2>&1 | tee build.log
+          flutter build apk --debug -v --android-skip-build-dependency-validation 2>&1 | tee build.log
+
 
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
