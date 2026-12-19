@@ -1,9 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:flutter/services.dart';
 import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
-void main() => runApp(const XWallApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const XWallApp());
+}
 
 class XWallApp extends StatelessWidget {
   const XWallApp({super.key});
@@ -11,6 +15,7 @@ class XWallApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const bg = Color(0xFF101827);
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'XWALL',
@@ -23,7 +28,128 @@ class XWallApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const HomePage(),
+      home: const IntroPage(),
+    );
+  }
+}
+
+class IntroPage extends StatefulWidget {
+  const IntroPage({super.key});
+
+  @override
+  State<IntroPage> createState() => _IntroPageState();
+}
+
+class _IntroPageState extends State<IntroPage> {
+  late final VideoPlayerController controller;
+  bool ready = false;
+  bool opened = false;
+
+  @override
+  void initState() {
+    super.initState();
+    startIntro();
+  }
+
+  Future<void> startIntro() async {
+    controller = VideoPlayerController.asset(
+      'assets/videos/intro.mp4',
+    );
+
+    try {
+      await controller.initialize();
+
+      if (!mounted) return;
+
+      await SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.immersiveSticky,
+      );
+
+      controller.addListener(checkVideo);
+      setState(() => ready = true);
+
+      await controller.play();
+    } catch (_) {
+      openHome();
+    }
+  }
+
+  void checkVideo() {
+    if (controller.value.isCompleted) {
+      openHome();
+    }
+  }
+
+  void openHome() {
+    if (opened || !mounted) return;
+    opened = true;
+
+    SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.edgeToEdge,
+    );
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const HomePage()),
+    );
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(checkVideo);
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (ready)
+            FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: controller.value.size.width,
+                height: controller.value.size.height,
+                child: VideoPlayer(controller),
+              ),
+            )
+          else
+            const Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFF20D9E8),
+              ),
+            ),
+
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12,
+            right: 18,
+            child: SafeArea(
+              child: TextButton(
+                onPressed: openHome,
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text(
+                  'SKIP  ›',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -36,16 +162,27 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const platform = MethodChannel('com.alzz.xwall/wallpaper');
+  static const platform = MethodChannel(
+    'com.alzz.xwall/wallpaper',
+  );
+
   final picker = ImagePicker();
   String? imagePath;
   bool busy = false;
 
   Future<void> chooseImage() async {
     try {
-      final file = await picker.pickImage(source: ImageSource.gallery);
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+      );
+
       if (file == null) return;
-      await platform.invokeMethod('setImagePath', {'path': file.path});
+
+      await platform.invokeMethod(
+        'setImagePath',
+        {'path': file.path},
+      );
+
       setState(() => imagePath = file.path);
     } on PlatformException catch (e) {
       message(e.message ?? 'Gagal memilih gambar.');
@@ -56,10 +193,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> applyWallpaper() async {
     setState(() => busy = true);
+
     try {
       await platform.invokeMethod('applyWallpaper');
     } on PlatformException catch (e) {
-      message(e.message ?? 'Tidak dapat membuka pengaturan wallpaper.');
+      message(
+        e.message ?? 'Tidak dapat membuka pengaturan wallpaper.',
+      );
     } catch (_) {
       message('Fitur wallpaper tidak tersedia pada perangkat ini.');
     } finally {
@@ -69,8 +209,12 @@ class _HomePageState extends State<HomePage> {
 
   void message(String text) {
     if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 
@@ -78,7 +222,13 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('XWALL', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2)),
+        title: const Text(
+          'XWALL',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2,
+          ),
+        ),
         centerTitle: true,
         backgroundColor: const Color(0xFF101827),
       ),
@@ -89,6 +239,7 @@ class _HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 18),
+
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
@@ -101,33 +252,64 @@ class _HomePageState extends State<HomePage> {
                       ? const Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.wallpaper_rounded, size: 64, color: Color(0xFF8294B5)),
+                            Icon(
+                              Icons.wallpaper_rounded,
+                              size: 64,
+                              color: Color(0xFF8294B5),
+                            ),
                             SizedBox(height: 14),
-                            Text('Preview wallpaper', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                            Text(
+                              'Preview wallpaper',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             SizedBox(height: 6),
-                            Text('Pilih gambar karakter terlebih dahulu', style: TextStyle(color: Colors.white60)),
+                            Text(
+                              'Pilih gambar karakter terlebih dahulu',
+                              style: TextStyle(
+                                color: Colors.white60,
+                              ),
+                            ),
                           ],
                         )
                       : Image.file(
-                          // The selected image is only a preview in the app.
-                          // Native wallpaper service uses the same saved path.
                           File(imagePath!),
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Center(child: Text('Gambar dipilih')),
+                          errorBuilder: (_, __, ___) =>
+                              const Center(
+                            child: Text('Gambar dipilih'),
+                          ),
                         ),
                 ),
               ),
+
               const SizedBox(height: 22),
-              const Text('MOTION LIVE WALLPAPER',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white60, fontSize: 11, letterSpacing: 2)),
+
+              const Text(
+                'MOTION LIVE WALLPAPER',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white60,
+                  fontSize: 11,
+                  letterSpacing: 2,
+                ),
+              ),
+
               const SizedBox(height: 8),
+
               const Text(
                 'Miringkan HP untuk menggerakkan wallpaper.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Colors.white70),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.white70,
+                ),
               ),
+
               const SizedBox(height: 22),
+
               OutlinedButton.icon(
                 onPressed: chooseImage,
                 icon: const Icon(Icons.image_outlined),
@@ -136,26 +318,39 @@ class _HomePageState extends State<HomePage> {
                   minimumSize: const Size.fromHeight(52),
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Colors.white24),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               ),
+
               const SizedBox(height: 10),
+
               FilledButton.icon(
                 onPressed: busy ? null : applyWallpaper,
                 icon: const Icon(Icons.check_circle_outline),
-                label: Text(busy ? 'MEMBUKA...' : 'TERAPKAN WALLPAPER'),
+                label: Text(
+                  busy ? 'MEMBUKA...' : 'TERAPKAN WALLPAPER',
+                ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(54),
                   backgroundColor: const Color(0xFF5268D9),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               ),
+
               const SizedBox(height: 12),
+
               const Text(
                 'Gerakan mengikuti sensor perangkat. Ketersediaan sensor dapat berbeda pada setiap HP.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: Colors.white38),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.white38,
+                ),
               ),
             ],
           ),
@@ -164,4 +359,3 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
-
