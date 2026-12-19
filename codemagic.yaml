@@ -9,14 +9,14 @@ workflows:
       java: 17
 
     scripts:
-      - name: Get dependencies
-        script: flutter pub get
-
-      - name: Check Java Version
-        script: java -version
-
-      - name: Build APK
-        script: flutter build apk --debug
+      - name: Build XWALL APK
+        script: |
+          export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
+          export PATH="$JAVA_HOME/bin:$PATH"
+          flutter config --jdk-dir="$JAVA_HOME"
+          java -version
+          flutter doctor -v
+          flutter build apk --debug
 
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
