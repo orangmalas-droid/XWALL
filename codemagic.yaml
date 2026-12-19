@@ -6,10 +6,14 @@ workflows:
 
     environment:
       flutter: stable
+      java: 17
 
     scripts:
       - name: Get dependencies
         script: flutter pub get
+
+      - name: Check Java Version
+        script: java -version
 
       - name: Build APK
         script: flutter build apk --debug
