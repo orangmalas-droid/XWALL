@@ -14,7 +14,7 @@ workflows:
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH="$JAVA_HOME/bin:$PATH"
           flutter config --jdk-dir="$JAVA_HOME"
-          java -version
+          flutter pub get
           flutter doctor -v
           flutter build apk --debug --android-skip-build-dependency-validation
 
