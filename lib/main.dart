@@ -1,8 +1,10 @@
+
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -207,6 +209,28 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> openSupport() async {
+    final messageText =
+        'Halo ALZZ, saya ingin request fitur atau konsultasi error aplikasi XWALL.';
+
+    final uri = Uri.parse(
+      'https://wa.me/62881026438718?text=${Uri.encodeComponent(messageText)}',
+    );
+
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!opened) {
+        message('Tidak dapat membuka WhatsApp.');
+      }
+    } catch (_) {
+      message('Gagal membuka WhatsApp.');
+    }
+  }
+
   void message(String text) {
     if (!mounted) return;
 
@@ -352,6 +376,61 @@ class _HomePageState extends State<HomePage> {
                   color: Colors.white38,
                 ),
               ),
+
+              const SizedBox(height: 14),
+
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1B2638),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white12),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Copyright © ALZZ',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+
+                    const SizedBox(height: 5),
+
+                    const Text(
+                      'XWALL - Motion Live Wallpaper',
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: 10,
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    OutlinedButton.icon(
+                      onPressed: openSupport,
+                      icon: const Icon(
+                        Icons.support_agent_rounded,
+                      ),
+                      label: const Text(
+                        'SUPPORT & KONSULTASI ALZZ',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF20D9E8),
+                        minimumSize: const Size.fromHeight(42),
+                        side: const BorderSide(
+                          color: Color(0xFF20D9E8),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -359,3 +438,5 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
+
+
