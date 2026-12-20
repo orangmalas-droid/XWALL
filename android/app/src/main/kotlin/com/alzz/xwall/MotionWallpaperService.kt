@@ -250,11 +250,12 @@ class MotionWallpaperService : WallpaperService() {
 
                 dx = (-orientation[2] / 0.55f).coerceIn(-1f, 1f)
                 dy = (orientation[1] / 0.55f).coerceIn(-1f, 1f)
-            } else {
+            } else if (event.values.size >= 2) {
                 dx = (event.values[0] / 6f).coerceIn(-1f, 1f)
                 dy = (event.values[1] / 6f).coerceIn(-1f, 1f)
             }
 
+            Log.d("XWALL_SENSOR", "Sensor=${event.sensor.name}, dx=$dx, dy=$dy")
             draw()
         }
 
