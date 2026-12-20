@@ -44,8 +44,18 @@ class MotionWallpaperService : WallpaperService() {
                 val sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
                     ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-                sensor?.let {
-                    sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+                if (sensor == null) {
+                    Log.e("XWALL_SENSOR", "Tidak ada sensor yang tersedia")
+                } else {
+                    val registered = sensors.registerListener(
+                        this,
+                        sensor,
+                        SensorManager.SENSOR_DELAY_GAME
+                    )
+                    Log.d(
+                        "XWALL_SENSOR",
+                        "Sensor=${sensor.name}, registered=$registered"
+                    )
                 }
 
                 loadImages()
