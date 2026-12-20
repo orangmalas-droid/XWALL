@@ -12,6 +12,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.service.wallpaper.WallpaperService
+import android.util.Log
 import android.view.SurfaceHolder
 import kotlin.math.max
 
@@ -66,12 +67,20 @@ class MotionWallpaperService : WallpaperService() {
             val maskPath = prefs.getString("mask_path", null)
 
             try {
-                if (imagePath.isNullOrBlank() || maskPath.isNullOrBlank()) return
+                if (imagePath.isNullOrBlank() || maskPath.isNullOrBlank()) {
+                    Log.e("XWALL", "Path gambar atau mask kosong")
+                    return
+                }
 
-                val original = BitmapFactory.decodeFile(imagePath) ?: return
+                val original = BitmapFactory.decodeFile(imagePath)
+                if (original == null) {
+                    Log.e("XWALL", "Gagal membaca gambar: $imagePath")
+                    return
+                }
+
                 val maskOriginal = BitmapFactory.decodeFile(maskPath)
-
                 if (maskOriginal == null) {
+                    Log.e("XWALL", "Gagal membaca mask: $maskPath")
                     backgroundBitmap = original
                     return
                 }
@@ -88,7 +97,9 @@ class MotionWallpaperService : WallpaperService() {
                         (original.height * scale).toInt().coerceAtLeast(1),
                         true
                     )
-                } else original
+                } else {
+                    original
+                }
 
                 val mask = Bitmap.createScaledBitmap(
                     maskOriginal,
@@ -98,7 +109,7 @@ class MotionWallpaperService : WallpaperService() {
                 )
 
                 if (image !== original) original.recycle()
-                maskOriginal.recycle()
+                if (mask !== maskOriginal) maskOriginal.recycle()
 
                 val w = image.width
                 val h = image.height
@@ -110,36 +121,56 @@ class MotionWallpaperService : WallpaperService() {
                 image.getPixels(pixels, 0, w, 0, 0, w, h)
                 mask.getPixels(maskPixels, 0, w, 0, 0, w, h)
 
-                val selected = BooleanArray(count)
                 val visited = BooleanArray(count)
                 val queue = IntArray(count)
+
                 var head = 0
                 var tail = 0
 
+                // Mulai dari semua piksel di luar area pilihan.
                 for (i in 0 until count) {
-                    selected[i] = (maskPixels[i] ushr 24) > 16
-
-                    if (!selected[i]) {
+                    if ((maskPixels[i] ushr 24) <= 16) {
                         visited[i] = true
                         queue[tail++] = i
                     }
                 }
 
-                // Isi area bekas seleksi dengan warna piksel terdekat.
+                // Isi area bekas pilihan memakai warna piksel terdekat.
                 while (head < tail) {
                     val current = queue[head++]
                     val x = current % w
                     val y = current / w
 
-                    val neighbors = intArrayOf(
-                        if (x > 0) current - 1 else -1,
-                        if (x < w - 1) current + 1 else -1,
-                        if (y > 0) current - w else -1,
-                        if (y < h - 1) current + w else -1
-                    )
+                    if (x > 0) {
+                        val next = current - 1
+                        if (!visited[next]) {
+                            visited[next] = true
+                            pixels[next] = pixels[current]
+                            queue[tail++] = next
+                        }
+                    }
 
-                    for (next in neighbors) {
-                        if (next >= 0 && !visited[next]) {
+                    if (x < w - 1) {
+                        val next = current + 1
+                        if (!visited[next]) {
+                            visited[next] = true
+                            pixels[next] = pixels[current]
+                            queue[tail++] = next
+                        }
+                    }
+
+                    if (y > 0) {
+                        val next = current - w
+                        if (!visited[next]) {
+                            visited[next] = true
+                            pixels[next] = pixels[current]
+                            queue[tail++] = next
+                        }
+                    }
+
+                    if (y < h - 1) {
+                        val next = current + w
+                        if (!visited[next]) {
                             visited[next] = true
                             pixels[next] = pixels[current]
                             queue[tail++] = next
@@ -152,7 +183,7 @@ class MotionWallpaperService : WallpaperService() {
                 )
                 background.setPixels(pixels, 0, w, 0, 0, w, h)
 
-                // Buat gambar objek dengan transparansi mengikuti mask.
+                // Pisahkan objek berdasarkan transparansi mask.
                 val moving = Bitmap.createBitmap(
                     w, h, Bitmap.Config.ARGB_8888
                 )
@@ -173,7 +204,10 @@ class MotionWallpaperService : WallpaperService() {
                 image.recycle()
                 mask.recycle()
 
-            } catch (_: Exception) {
+                Log.i("XWALL", "Gambar dan mask berhasil dimuat")
+
+            } catch (e: Exception) {
+                Log.e("XWALL", "Gagal memproses gambar dan mask", e)
                 backgroundBitmap = null
                 motionBitmap = null
             }
@@ -252,9 +286,13 @@ class MotionWallpaperService : WallpaperService() {
                         val left = (width - w) / 2f
                         val top = (height - h) / 2f
 
-                        val destination = RectF(left, top, left + w, top + h)
+                        val destination = RectF(
+                            left, top, left + w, top + h
+                        )
 
-                        canvas.drawBitmap(background, null, destination, paint)
+                        canvas.drawBitmap(
+                            background, null, destination, paint
+                        )
 
                         val moving = motionBitmap
 
@@ -280,6 +318,7 @@ class MotionWallpaperService : WallpaperService() {
                         paint.color = android.graphics.Color.WHITE
                         paint.textAlign = Paint.Align.CENTER
                         paint.textSize = 52f
+
                         canvas.drawText(
                             "XWALL",
                             width / 2f,
@@ -288,7 +327,8 @@ class MotionWallpaperService : WallpaperService() {
                         )
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("XWALL", "Gagal menggambar wallpaper", e)
             } finally {
                 if (canvas != null) {
                     try {
