@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'editor_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -173,25 +174,43 @@ class _HomePageState extends State<HomePage> {
   bool busy = false;
 
   Future<void> chooseImage() async {
-    try {
-      final file = await picker.pickImage(
-        source: ImageSource.gallery,
-      );
+  try {
+    final file = await picker.pickImage(
+      source: ImageSource.gallery,
+    );
 
-      if (file == null) return;
+    if (file == null || !mounted) return;
 
-      await platform.invokeMethod(
-        'setImagePath',
-        {'path': file.path},
-      );
+    final maskPath = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MotionEditorPage(
+          imagePath: file.path,
+        ),
+      ),
+    );
 
-      setState(() => imagePath = file.path);
-    } on PlatformException catch (e) {
-      message(e.message ?? 'Gagal memilih gambar.');
-    } catch (_) {
-      message('Tidak dapat membuka galeri.');
-    }
+    if (maskPath == null || !mounted) return;
+
+    await platform.invokeMethod(
+      'setImagePath',
+      {
+        'path': file.path,
+        'maskPath': maskPath,
+      },
+    );
+
+    setState(() {
+      imagePath = file.path;
+    });
+
+    message('Area Motion berhasil disimpan.');
+  } on PlatformException catch (e) {
+    message(e.message ?? 'Gagal memilih gambar.');
+  } catch (e) {
+    message('Terjadi kesalahan saat membuka editor.');
   }
+}
 
   Future<void> applyWallpaper() async {
     setState(() => busy = true);
@@ -439,4 +458,6 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+
+ 
 
